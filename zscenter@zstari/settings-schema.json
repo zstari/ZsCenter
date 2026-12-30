@@ -1,0 +1,113 @@
+{
+  "bannerTimeoutSeconds": {
+    "default": 0,
+    "description": "Notification banner timeout (seconds)",
+    "max": 60,
+    "min": 0,
+    "step": 1,
+    "tooltip": "How long normal and low urgency banners stay on screen. 0 keeps the system default. Critical banners use their own setting.",
+    "type": "spinbutton"
+  },
+  "criticalBannerAutoHide": {
+    "default": true,
+    "description": "Hide critical notification banners automatically",
+    "tooltip": "Critical banners disappear on their own after the set time. They stay in history and in the unread count, and can still be closed earlier with the X button.",
+    "type": "switch"
+  },
+  "criticalBannerTimeoutSeconds": {
+    "default": 30,
+    "dependency": "criticalBannerAutoHide",
+    "description": "Critical banner timeout (seconds)",
+    "max": 300,
+    "min": 5,
+    "step": 5,
+    "type": "spinbutton"
+  },
+  "criticalBypassesDnd": {
+    "default": true,
+    "description": "Allow critical notifications during Do Not Disturb",
+    "tooltip": "Critical notifications still show as banners while Do Not Disturb is on. Apps set to Quiet stay quiet.",
+    "type": "switch"
+  },
+  "dndScheduleDays": {
+    "default": "1,2,3,4,5,6,7",
+    "dependency": "dndScheduleEnabled",
+    "description": "Schedule days (1=Monday … 7=Sunday, comma separated)",
+    "type": "entry"
+  },
+  "dndScheduleEnabled": {
+    "default": false,
+    "description": "Enable Do Not Disturb schedule",
+    "type": "switch"
+  },
+  "dndScheduleEnd": {
+    "default": "07:00",
+    "dependency": "dndScheduleEnabled",
+    "description": "Schedule end (HH:MM)",
+    "tooltip": "Overnight ranges belong to the day they start on.",
+    "type": "entry"
+  },
+  "dndScheduleStart": {
+    "default": "22:00",
+    "dependency": "dndScheduleEnabled",
+    "description": "Schedule start (HH:MM)",
+    "type": "entry"
+  },
+  "ignoreTransientNotifications": {
+    "default": true,
+    "description": "Ignore transient notifications",
+    "tooltip": "Transient notifications are meant for the moment only and are not recorded.",
+    "type": "switch"
+  },
+  "keyDnd": {
+    "default": "<Shift><Super>n",
+    "description": "Toggle Do Not Disturb",
+    "type": "keybinding"
+  },
+  "keyOpen": {
+    "default": "<Super>n",
+    "description": "Open ZsCenter",
+    "type": "keybinding"
+  },
+  "language": {
+    "type": "combobox",
+    "default": "auto",
+    "description": "Language / Nyelv",
+    "tooltip": "Interface language. Auto follows the system language; Hungarian and English can be forced here.",
+    "options": {
+      "Auto (system)": "auto",
+      "Magyar": "hu",
+      "English": "en"
+    }
+  },
+  "retentionDays": {
+    "default": 3,
+    "description": "Keep history for (days)",
+    "max": 30,
+    "min": 0,
+    "step": 1,
+    "tooltip": "Notifications older than this are deleted automatically. 0 keeps history only for the current session and stores nothing on disk.",
+    "type": "spinbutton"
+  },
+  "section-dnd": {
+    "description": "Do Not Disturb",
+    "type": "section"
+  },
+  "section-general": {
+    "description": "General",
+    "type": "section"
+  },
+  "section-history": {
+    "description": "Notification history",
+    "type": "section"
+  },
+  "section-keys": {
+    "description": "Keyboard shortcuts",
+    "type": "section"
+  },
+  "showNotificationCount": {
+    "default": true,
+    "description": "Show unread count next to the panel icon",
+    "type": "switch"
+  }
+}

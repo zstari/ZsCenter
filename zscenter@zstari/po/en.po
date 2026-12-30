@@ -1,0 +1,253 @@
+msgid ""
+msgstr ""
+
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid "1 hour"
+msgstr "1 hour"
+
+msgid "15 minutes earlier"
+msgstr "15 minutes earlier"
+
+msgid "15 minutes later"
+msgstr "15 minutes later"
+
+msgid "Airplane Mode"
+msgstr "Airplane Mode"
+
+msgid "Allow critical notifications"
+msgstr "Allow critical notifications"
+
+msgid "Allow critical notifications during Do Not Disturb"
+msgstr "Allow critical notifications during Do Not Disturb"
+
+msgid "Auto (system)"
+msgstr "Auto (system)"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Brightness"
+msgstr "Brightness"
+
+msgid "Brightness unavailable"
+msgstr "Brightness unavailable"
+
+msgid "Clear all"
+msgstr "Clear all"
+
+msgid "Critical banner timeout (seconds)"
+msgstr "Critical banner timeout (seconds)"
+
+msgid "Critical banners disappear on their own after the set time. They stay in history and in the unread count, and can still be closed earlier with the X button."
+msgstr "Critical banners disappear on their own after the set time. They stay in history and in the unread count, and can still be closed earlier with the X button."
+
+msgid "Critical notifications still show as banners while Do Not Disturb is on. Apps set to Quiet stay quiet."
+msgstr "Critical notifications still show as banners while Do Not Disturb is on. Apps set to Quiet stay quiet."
+
+msgid "Disabled by hardware"
+msgstr "Hardware off"
+
+msgid "Do Not Disturb"
+msgstr "Do Not Disturb"
+
+msgid "Do Not Disturb on"
+msgstr "Do Not Disturb on"
+
+msgid "Enable Do Not Disturb schedule"
+msgstr "Enable Do Not Disturb schedule"
+
+msgid "End"
+msgstr "End"
+
+msgid "English"
+msgstr "English"
+
+msgid "Fr"
+msgstr "Fr"
+
+msgid "General"
+msgstr "General"
+
+msgid "Hide critical notification banners automatically"
+msgstr "Hide critical notification banners automatically"
+
+msgid "Ignore transient notifications"
+msgstr "Ignore transient notifications"
+
+msgid "Interface language. Auto follows the system language; Hungarian and English can be forced here."
+msgstr "Interface language. Auto follows the system language; Hungarian and English can be forced here."
+
+msgid "Invalid time (HH:MM)"
+msgstr "Invalid time (HH:MM)"
+
+msgid "Keep history for (days)"
+msgstr "Keep history for (days)"
+
+msgid "Keyboard shortcuts"
+msgstr "Keyboard shortcuts"
+
+msgid "Language / Nyelv"
+msgstr "Language / Nyelv"
+
+msgid "Magyar"
+msgstr "Magyar"
+
+msgid "Mo"
+msgstr "Mo"
+
+msgid "Night Light"
+msgstr "Night Light"
+
+msgid "No matching notifications"
+msgstr "No matching notifications"
+
+msgid "No notifications"
+msgstr "No notifications"
+
+msgid "Notification history"
+msgstr "Notification history"
+
+msgid "Notifications older than this are deleted automatically. 0 keeps history only for the current session and stores nothing on disk."
+msgstr "Notifications older than this are deleted automatically. 0 keeps history only for the current session and stores nothing on disk."
+
+msgid "Off"
+msgstr "Off"
+
+msgid "Off ✓"
+msgstr "Off ✓"
+
+msgid "Off: Cinnamon discards these notifications completely, nothing is kept"
+msgstr "Off: Cinnamon discards these notifications completely, nothing is kept"
+
+msgid "On"
+msgstr "On"
+
+msgid "Open ZsCenter"
+msgstr "Open ZsCenter"
+
+msgid "Overnight ranges belong to the day they start on."
+msgstr "Overnight ranges belong to the day they start on."
+
+msgid "Overnight: belongs to the start day"
+msgstr "Overnight: belongs to the start day"
+
+msgid "Quiet"
+msgstr "Quiet"
+
+msgid "Quiet ✓"
+msgstr "Quiet ✓"
+
+msgid "Quiet: no banner, but notifications are kept in history"
+msgstr "Quiet: no banner, but notifications are kept in history"
+
+msgid "Quiet: no banner, kept in history · Off: discarded completely"
+msgstr "Quiet: history only · Off: discarded"
+
+msgid "Sa"
+msgstr "Sa"
+
+msgid "Schedule"
+msgstr "Schedule"
+
+msgid "Schedule days (1=Monday … 7=Sunday, comma separated)"
+msgstr "Schedule days (1=Monday … 7=Sunday, comma separated)"
+
+msgid "Schedule end (HH:MM)"
+msgstr "Schedule end (HH:MM)"
+
+msgid "Schedule is active"
+msgstr "Schedule is active"
+
+msgid "Schedule start (HH:MM)"
+msgstr "Schedule start (HH:MM)"
+
+msgid "Schedule…"
+msgstr "Schedule…"
+
+msgid "Search notifications…"
+msgstr "Search notifications…"
+
+msgid "Select at least one day"
+msgstr "Select at least one day"
+
+msgid "Show unread count next to the panel icon"
+msgstr "Show unread count next to the panel icon"
+
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Start and end must differ"
+msgstr "Start and end must differ"
+
+msgid "Su"
+msgstr "Su"
+
+msgid "Th"
+msgstr "Th"
+
+msgid "Toggle Do Not Disturb"
+msgstr "Toggle Do Not Disturb"
+
+msgid "Transient notifications are meant for the moment only and are not recorded."
+msgstr "Transient notifications are meant for the moment only and are not recorded."
+
+msgid "Tu"
+msgstr "Tu"
+
+msgid "Unavailable"
+msgstr "Unavailable"
+
+msgid "Unknown"
+msgstr "Unknown"
+
+msgid "Until"
+msgstr "Until"
+
+msgid "Until tonight"
+msgstr "Tonight"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Volume unavailable"
+msgstr "Volume unavailable"
+
+msgid "We"
+msgstr "We"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "ZsCenter"
+msgstr "ZsCenter"
+
+msgid "from sunset"
+msgstr "from sunset"
+
+
+msgid "silenced"
+msgstr "silenced"
+
+msgid "unread"
+msgstr "unread"
+
+msgid "Notification banner timeout (seconds)"
+msgstr "Notification banner timeout (seconds)"
+
+msgid "How long normal and low urgency banners stay on screen. 0 keeps the system default. Critical banners use their own setting."
+msgstr "How long normal and low urgency banners stay on screen. 0 keeps the system default. Critical banners use their own setting."
+
+msgid "Clear shown"
+msgstr "Clear shown"
+
+msgid "Invalid schedule"
+msgstr "Invalid schedule"
+
+msgid "history"
+msgstr "history"
+
+msgid "ZsCenter could not start fully. Details are in the Cinnamon log."
+msgstr "ZsCenter could not start fully. Details are in the Cinnamon log."

@@ -1,0 +1,427 @@
+/* ZsCenter menu. Native look: colours are translucent overlays on the
+   active Cinnamon theme, so the panel follows the system theme instead
+   of carrying its own palette. The only fixed colour is the accent
+   blue of active badges/toggles, close to the Mint default accent.
+   Layout (rounded tiles, circular badges, cards) follows the phone
+   control-center pattern. Text sizes are deliberately readable. */
+
+/* Width budget (0.3.1, source-proven St box model, verified by
+   tools/check-width.py): in Cinnamon 6.8 St, CSS width, min-width
+   and max-width are CONTENT-box widths. st_theme_node_adjust_
+   preferred_width() replaces/caps the content width first and then
+   ADDS border and padding (src/st/st-theme-node.c, tag 6.8.7).
+   Every fixed size below is therefore written as content width,
+   with padding and border added on top:
+   - root: 424 content + 12+12 padding = 448 outer, rows span the
+     424px content box between equal 12px margins;
+   - tile: 183 content + 11+11 padding + 1+1 border = 207 outer,
+     207 + 10 spacing + 207 = 424; inside, 183 - 34 badge - 8
+     spacing leaves 141px for labels ("Do Not Disturb" and
+     "Ne zavarjanak" fit without ellipsizing);
+   - DND quick button: 86 content + 6+6 padding + 1+1 border = 100
+     outer, 4 x 100 + 3 x 8 spacing = 424;
+   - group toggle/delete: 78/10 content + 10+10 padding + 1+1
+     border = 100/32 outer.
+   The 0.3.0 live overflow was exactly this model error: root
+   width 448 meant 448 content + 24 padding = 472 outer (the menu
+   background), while the DND row minimum was 4 x 122 + 3 x 8 =
+   512 (button width 100 content, and the later .zscenter-small-
+   button padding 10px overriding the quick-button 6px at equal
+   specificity), so the root was allocated at its 512+24 = 536px
+   minimum inside a 472px background and every row ran 52px past
+   its right edge. PopupMenu._calculatePosition positions by the
+   actor NATURAL width (root natural 448 + menu-box border 2 +
+   menu-actor padding 12 = 462), never by the larger minimum, so
+   min and natural width must agree: root min-width equals width.
+   The menu box padding is zeroed with a two-class selector so it
+   wins over the theme .popup-menu-content padding regardless of
+   stylesheet order; the theme 1px box border stays, giving equal
+   13px from background edge to row edge on both sides. */
+.popup-menu-content.zscenter-menu {
+    padding: 0px;
+    margin: 0px;
+}
+
+.zscenter-root {
+    spacing: 10px;
+    padding: 12px;
+    width: 424px;
+    min-width: 424px;
+    max-width: 424px;
+}
+
+/* Wrapping labels must not drive the panel wider than its fixed
+   width: their natural width is the unwrapped text. */
+.zscenter-mute-legend {
+    max-width: 424px;
+}
+
+/* No max-width caps on the search entry, critical label, group
+   title or entry label: the caps stopped those rows
+   short of the right margin. Wrapping (critical/entry labels) and
+   ellipsize (group title) keep them inside the fixed root width,
+   and x_expand stretches each row to the same right edge. */
+
+/* ---- control tiles ---- */
+
+.zscenter-tile-row {
+    spacing: 10px;
+}
+
+.zscenter-tile {
+    border-radius: 16px;
+    padding: 10px 11px;
+    /* Content-box: 183 + 22 padding + 2 border = 207 outer. */
+    width: 183px;
+    min-width: 183px;
+    max-width: 183px;
+    background-color: rgba(128, 128, 128, 0.14);
+    border: 1px solid rgba(128, 128, 128, 0.22);
+    font-size: 11pt;
+}
+
+.zscenter-tile:hover, .zscenter-tile:focus {
+    background-color: rgba(128, 128, 128, 0.24);
+}
+
+.zscenter-tile-active {
+    background-color: rgba(128, 128, 128, 0.22);
+    border-color: rgba(128, 128, 128, 0.35);
+}
+
+.zscenter-tile-disabled {
+    /* 0.45 made disabled tiles hard to read. */
+    opacity: 0.65;
+}
+
+.zscenter-tile-content {
+    spacing: 8px;
+}
+
+.zscenter-tile-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    /* Darker than 0.2.6's rgba(128,128,128,0.45): the white icon
+       was barely visible on it in light themes. */
+    background-color: rgba(90, 90, 90, 0.65);
+    color: #ffffff;
+}
+
+/* Symbolic badge icons are always white on the badge, active or
+   not; without this the airplane icon was nearly invisible on the
+   grey badge (0.2.1). */
+.zscenter-tile-icon {
+    color: #ffffff;
+    icon-size: 20px;
+}
+
+.zscenter-tile-badge-active {
+    background-color: rgba(53, 132, 228, 0.95);
+    color: #ffffff;
+}
+
+.zscenter-tile-labels {
+    spacing: 2px;
+    /* Long subtitles (SSID, "Disabled by hardware") ellipsize
+       instead of widening the tile row past the panel. */
+    max-width: 141px;
+}
+
+.zscenter-tile-title {
+    max-width: 141px;
+    font-size: 11pt;
+    font-weight: bold;
+    text-align: left;
+}
+
+.zscenter-tile-subtitle {
+    max-width: 141px;
+    font-size: 9.5pt;
+    opacity: 0.8;
+    text-align: left;
+}
+
+/* ---- cards (sliders, schedule editor) ---- */
+
+.zscenter-card {
+    border-radius: 16px;
+    padding: 10px 12px;
+    background-color: rgba(128, 128, 128, 0.12);
+    border: 1px solid rgba(128, 128, 128, 0.20);
+}
+
+.zscenter-slider-card {
+    spacing: 8px;
+}
+
+.zscenter-slider-row {
+    spacing: 10px;
+    min-height: 28px;
+}
+
+.zscenter-slider-icon {
+    opacity: 0.85;
+}
+
+.zscenter-slider-label {
+    font-size: 10.5pt;
+    min-width: 92px;
+}
+
+/* The stock slider actor carries theme menu-item padding/margin
+   and its drawing area a 15em min-width; both would force the
+   slider row wider than the card at larger font sizes. The row
+   already provides spacing, so the control itself adds none and
+   stretches with x_expand instead. */
+.popup-menu-item.zscenter-slider-control {
+    padding: 0px;
+    margin: 0px;
+    min-width: 0px;
+}
+
+.zscenter-slider-control .popup-slider-menu-item {
+    min-width: 0px;
+}
+
+.zscenter-slider-unavailable {
+    opacity: 0.45;
+}
+
+/* ---- DND section ---- */
+
+.zscenter-dnd-row, .zscenter-search-row {
+    spacing: 6px;
+}
+
+/* Four equal DND quick buttons in one row:
+   4 x 100px + 3 x 8px spacing = 424px, both edges on the margin. */
+.zscenter-dnd-quick-row {
+    spacing: 8px;
+}
+
+/* Two-class selector: at equal specificity the later
+   .zscenter-small-button padding (10px) overrode this 6px padding
+   in 0.3.0 and widened every quick button by 8px. Content-box:
+   86 + 12 padding + 2 border = 100 outer. */
+.zscenter-small-button.zscenter-dnd-quick-button {
+    width: 86px;
+    min-width: 86px;
+    max-width: 86px;
+    padding: 4px 6px;
+    font-size: 9.5pt;
+    text-align: center;
+}
+
+.zscenter-small-label {
+    font-size: 10pt;
+    opacity: 0.85;
+}
+
+.zscenter-small-button {
+    border-radius: 999px;
+    padding: 4px 10px;
+    background-color: rgba(128, 128, 128, 0.16);
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    font-size: 10pt;
+}
+
+.zscenter-small-button:hover, .zscenter-small-button:focus {
+    background-color: rgba(128, 128, 128, 0.28);
+}
+
+.zscenter-toggle-active {
+    background-color: rgba(53, 132, 228, 0.85);
+    border-color: rgba(53, 132, 228, 0.9);
+    color: #ffffff;
+}
+
+.zscenter-dnd-editor {
+    spacing: 8px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    background-color: rgba(128, 128, 128, 0.10);
+    border: 1px solid rgba(128, 128, 128, 0.20);
+}
+
+.zscenter-days-row {
+    spacing: 4px;
+}
+
+.zscenter-day-button {
+    padding: 4px 2px;
+    text-align: center;
+}
+
+.zscenter-time-entry {
+    width: 72px;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11pt;
+    text-align: center;
+}
+
+.zscenter-dnd-message {
+    max-width: 398px;
+    /* Reserve one line even when empty, so the editor does not
+       jump when a message appears. */
+    min-height: 18px;
+    font-size: 9.5pt;
+    opacity: 0.85;
+}
+
+/* ---- search ---- */
+
+.zscenter-search {
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 11pt;
+    min-width: 0px;
+}
+
+/* ---- notification history ---- */
+
+/* Height is set from the monitor size and editor state in
+   applet.js (Logic.panelLayout); these are the fallback bounds. */
+.zscenter-list-scroll {
+    min-height: 36px;
+    max-height: 380px;
+}
+
+.zscenter-list {
+    spacing: 12px;
+    padding: 4px 0px;
+}
+
+.zscenter-empty {
+    font-size: 11pt;
+    opacity: 0.75;
+    padding: 14px 12px;
+    text-align: center;
+}
+
+.zscenter-group {
+    spacing: 6px;
+}
+
+.zscenter-group-header {
+    spacing: 6px;
+    min-height: 30px;
+}
+
+.zscenter-group-title {
+    min-width: 0px;
+    font-size: 11pt;
+    font-weight: bold;
+    text-align: left;
+    padding: 4px 0px;
+}
+
+.zscenter-group-name {
+    min-width: 0px;
+    text-align: left;
+}
+
+.zscenter-group-count {
+    text-align: left;
+}
+
+/* Fixed minimum so the Quiet/Off buttons do not jump when the
+   check mark appears. */
+.zscenter-group-toggle {
+    /* Content-box: 78 + 20 padding + 2 border = 100 outer. */
+    min-width: 78px;
+    text-align: center;
+}
+
+.zscenter-group-delete {
+    /* Content-box: 10 + 20 padding + 2 border = 32 outer. */
+    min-width: 10px;
+    text-align: center;
+}
+
+/* Each notification is a card that sizes to its content: one wrapping
+   markup label (bold title, body, small meta line), no fixed height,
+   nothing clipped, no stacked labels to overlap. */
+.zscenter-entry {
+    spacing: 8px;
+    padding: 10px 12px;
+    /* Same 16px radius as tiles and cards. */
+    border-radius: 16px;
+    background-color: rgba(128, 128, 128, 0.12);
+    border: 1px solid rgba(128, 128, 128, 0.18);
+}
+
+.zscenter-entry-label {
+    font-size: 10.5pt;
+    min-width: 0px;
+}
+
+.zscenter-fallback-label {
+    padding: 12px;
+    max-width: 320px;
+}
+
+/* Compact height mode for short screens (Logic.panelLayout):
+   tighter vertical spacing and padding only; horizontal padding
+   is untouched so the width budget above still holds. Modelled
+   saving is 96px, less than the sum of the reductions here. */
+.zscenter-root.zscenter-compact {
+    spacing: 6px;
+    padding: 8px 12px;
+}
+
+.zscenter-compact .zscenter-tile {
+    padding: 6px 11px;
+}
+
+.zscenter-compact .zscenter-tile-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+}
+
+.zscenter-compact .zscenter-tile-icon {
+    icon-size: 18px;
+}
+
+.zscenter-compact .zscenter-card {
+    padding: 7px 12px;
+}
+
+.zscenter-compact .zscenter-slider-card {
+    spacing: 5px;
+}
+
+.zscenter-compact .zscenter-slider-row {
+    min-height: 24px;
+}
+
+.zscenter-compact .zscenter-dnd-editor {
+    spacing: 5px;
+    padding: 7px 12px;
+}
+
+.zscenter-compact .zscenter-small-button {
+    padding: 3px 10px;
+}
+
+.zscenter-compact .zscenter-day-button {
+    padding: 3px 2px;
+}
+
+.zscenter-compact .zscenter-time-entry {
+    padding: 3px 8px;
+}
+
+.zscenter-compact .zscenter-dnd-message {
+    min-height: 16px;
+}
+
+.zscenter-compact .zscenter-search {
+    padding: 4px 14px;
+}
+
+.zscenter-compact .zscenter-empty {
+    padding: 8px 12px;
+}

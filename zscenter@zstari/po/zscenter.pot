@@ -1,0 +1,252 @@
+msgid ""
+msgstr ""
+
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "1 hour"
+msgstr ""
+
+msgid "15 minutes earlier"
+msgstr ""
+
+msgid "15 minutes later"
+msgstr ""
+
+msgid "Airplane Mode"
+msgstr ""
+
+msgid "Allow critical notifications"
+msgstr ""
+
+msgid "Allow critical notifications during Do Not Disturb"
+msgstr ""
+
+msgid "Auto (system)"
+msgstr ""
+
+msgid "Bluetooth"
+msgstr ""
+
+msgid "Brightness"
+msgstr ""
+
+msgid "Brightness unavailable"
+msgstr ""
+
+msgid "Clear all"
+msgstr ""
+
+msgid "Critical banner timeout (seconds)"
+msgstr ""
+
+msgid "Critical banners disappear on their own after the set time. They stay in history and in the unread count, and can still be closed earlier with the X button."
+msgstr ""
+
+msgid "Critical notifications still show as banners while Do Not Disturb is on. Apps set to Quiet stay quiet."
+msgstr ""
+
+msgid "Disabled by hardware"
+msgstr ""
+
+msgid "Do Not Disturb"
+msgstr ""
+
+msgid "Do Not Disturb on"
+msgstr ""
+
+msgid "Enable Do Not Disturb schedule"
+msgstr ""
+
+msgid "End"
+msgstr ""
+
+msgid "English"
+msgstr ""
+
+msgid "Fr"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Hide critical notification banners automatically"
+msgstr ""
+
+msgid "Ignore transient notifications"
+msgstr ""
+
+msgid "Interface language. Auto follows the system language; Hungarian and English can be forced here."
+msgstr ""
+
+msgid "Invalid time (HH:MM)"
+msgstr ""
+
+msgid "Keep history for (days)"
+msgstr ""
+
+msgid "Keyboard shortcuts"
+msgstr ""
+
+msgid "Language / Nyelv"
+msgstr ""
+
+msgid "Magyar"
+msgstr ""
+
+msgid "Mo"
+msgstr ""
+
+msgid "Night Light"
+msgstr ""
+
+msgid "No matching notifications"
+msgstr ""
+
+msgid "No notifications"
+msgstr ""
+
+msgid "Notification history"
+msgstr ""
+
+msgid "Notifications older than this are deleted automatically. 0 keeps history only for the current session and stores nothing on disk."
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Off ✓"
+msgstr ""
+
+msgid "Off: Cinnamon discards these notifications completely, nothing is kept"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Open ZsCenter"
+msgstr ""
+
+msgid "Overnight ranges belong to the day they start on."
+msgstr ""
+
+msgid "Overnight: belongs to the start day"
+msgstr ""
+
+msgid "Quiet"
+msgstr ""
+
+msgid "Quiet ✓"
+msgstr ""
+
+msgid "Quiet: no banner, but notifications are kept in history"
+msgstr ""
+
+msgid "Quiet: no banner, kept in history · Off: discarded completely"
+msgstr ""
+
+msgid "Sa"
+msgstr ""
+
+msgid "Schedule"
+msgstr ""
+
+msgid "Schedule days (1=Monday … 7=Sunday, comma separated)"
+msgstr ""
+
+msgid "Schedule end (HH:MM)"
+msgstr ""
+
+msgid "Schedule is active"
+msgstr ""
+
+msgid "Schedule start (HH:MM)"
+msgstr ""
+
+msgid "Schedule…"
+msgstr ""
+
+msgid "Search notifications…"
+msgstr ""
+
+msgid "Select at least one day"
+msgstr ""
+
+msgid "Show unread count next to the panel icon"
+msgstr ""
+
+
+msgid "Start"
+msgstr ""
+
+msgid "Start and end must differ"
+msgstr ""
+
+msgid "Su"
+msgstr ""
+
+msgid "Th"
+msgstr ""
+
+msgid "Toggle Do Not Disturb"
+msgstr ""
+
+msgid "Transient notifications are meant for the moment only and are not recorded."
+msgstr ""
+
+msgid "Tu"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Until"
+msgstr ""
+
+msgid "Until tonight"
+msgstr ""
+
+msgid "Volume"
+msgstr ""
+
+msgid "Volume unavailable"
+msgstr ""
+
+msgid "We"
+msgstr ""
+
+msgid "Wi-Fi"
+msgstr ""
+
+msgid "ZsCenter"
+msgstr ""
+
+msgid "from sunset"
+msgstr ""
+
+
+msgid "silenced"
+msgstr ""
+
+msgid "unread"
+msgstr ""
+
+msgid "Notification banner timeout (seconds)"
+msgstr ""
+
+msgid "How long normal and low urgency banners stay on screen. 0 keeps the system default. Critical banners use their own setting."
+msgstr ""
+
+msgid "Clear shown"
+msgstr ""
+
+msgid "Invalid schedule"
+msgstr ""
+
+msgid "history"
+msgstr ""
+
+msgid "ZsCenter could not start fully. Details are in the Cinnamon log."
+msgstr ""
