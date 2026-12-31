@@ -14,6 +14,9 @@ quick controls. It is made for Linux Mint 27 with Cinnamon 6.8.
 
 - Notification history grouped by application, with search and
   per-notification, per-group and clear-all deletion
+- Identical notifications repeated within five minutes merge into
+  one history entry with a count; critical notifications never
+  merge
 - Unread count next to the panel icon
 - Do Not Disturb with a switch, 1-hour and until-tonight timers,
   and a weekly schedule editable in the panel
@@ -24,7 +27,9 @@ quick controls. It is made for Linux Mint 27 with Cinnamon 6.8.
 - Per-application muting: **Quiet** keeps notifications in history
   without a banner, **Off** discards them completely
 - Control tiles for Wi-Fi, Bluetooth, Do Not Disturb, Night Light
-  and Airplane Mode, plus volume and brightness sliders
+  and Airplane Mode, plus volume and brightness sliders. Radio
+  tiles read the live state before switching, verify the result,
+  show errors on the tile and re-read state when the panel opens
 - Adjustable keyboard shortcuts
 - Hungarian and English interface
 

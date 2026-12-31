@@ -1,5 +1,34 @@
 # Changelog / Változásnapló
 
+## 0.3.3
+
+### English
+
+- Identical notifications repeated within five minutes now merge
+  into one history entry with a count; critical notifications
+  never merge
+- Fixed stuck Wi-Fi and Bluetooth tiles: switching reads the live
+  radio state first, locks while pending, verifies the result,
+  shows errors on the tile, re-reads state when the panel opens
+  and retries failed connections a limited number of times
+- Airplane Mode saves an unavailable radio as unknown and never
+  overwrites it on restore; a stale saved airplane state clears
+  when a radio comes back on externally
+
+### Magyar
+
+- Az öt percen belül ismétlődő azonos értesítések most egy
+  előzménybejegyzésbe vonódnak össze darabszámmal; a kritikus
+  értesítések sosem vonódnak össze
+- Javítva a beragadt Wi-Fi és Bluetooth csempe: a kapcsolás előbb
+  a valós rádióállapotot olvassa, kapcsolás közben zárol, az
+  eredményt visszaellenőrzi, a hibát a csempén jelzi,
+  panelnyitáskor újraolvas, és a sikertelen kapcsolódást
+  korlátozottan újrapróbálja
+- A Repülőgép mód az elérhetetlen rádiót ismeretlenként menti,
+  és visszaállításkor nem írja felül; a régi mentett
+  repülőállapot törlődik, ha egy rádió külsőleg visszakapcsol
+
 ## 0.3.2
 
 ### English

@@ -32,7 +32,28 @@ function makeCoalescer(intervalMs, send, onWatchdog) {
     }
 }
 
+// Radio switch failures are logged by control name only: no device
+// names, network names or notification text ever reach the log.
+function logRadioError(name) {
+    try { global.logError("ZsCenter: " + name + " switch failed"); }
+    catch (e) { /* logging must never break the applet */ }
+}
+
+function variantBool(value) {
+    try {
+        if (value && typeof value.deep_unpack === "function")
+            return !!value.deep_unpack();
+        if (value && typeof value.unpack === "function")
+            return !!value.unpack();
+    } catch (e) { /* fall through */ }
+    return typeof value === "boolean" ? value : null;
+}
+
 // ---- Wi-Fi (NetworkManager GI library, same as the stock network applet) ----
+// Switching reads the live radio state first, locks while a switch
+// is pending, and verifies the result: a tile must never negate a
+// stale cached value and then stay stuck sending the wrong state.
+// Failures show on the tile and in the log.
 var WifiControl = class WifiControl {
     constructor(onChange) {
         this.onChange = onChange;
@@ -40,23 +61,49 @@ var WifiControl = class WifiControl {
         this.enabled = false;
         this.hardwareEnabled = true;
         this.networkName = null;
+        this.pending = false;
+        this.error = false;
+        this._pendingTarget = null;
         this._client = null;
+        this._NM = null;
+        this._connecting = false;
+        this._connectAttempts = 0;
+        this._verifyTimer = 0;
+        this._retryTimer = 0;
         this._destroyed = false;
         this._cancellable = new Gio.Cancellable();
         this._signalIds = [];
         try {
-            const NM = imports.gi.NM;
-            this._NM = NM;
-            NM.Client.new_async(this._cancellable, (obj, result) => {
+            this._NM = imports.gi.NM;
+            this._connectClient();
+        } catch (e) {
+            this.available = false;
+            this.error = true;
+        }
+    }
+
+    _connectClient() {
+        if (this._destroyed || this._client || this._connecting || !this._NM)
+            return;
+        this._connecting = true;
+        this._connectAttempts++;
+        try {
+            this._NM.Client.new_async(this._cancellable, (obj, result) => {
+                this._connecting = false;
                 if (this._destroyed)
                     return;
                 try {
-                    this._client = NM.Client.new_finish(result);
+                    this._client = this._NM.Client.new_finish(result);
                 } catch (e) {
                     this._client = null;
+                    this.available = false;
+                    this.error = true;
                     this.onChange();
+                    this._scheduleRetry();
                     return;
                 }
+                this._connectAttempts = 0;
+                this.error = false;
                 const update = () => this._update();
                 this._signalIds.push(this._client.connect("notify::wireless-enabled", update));
                 this._signalIds.push(this._client.connect("notify::wireless-hardware-enabled", update));
@@ -65,8 +112,64 @@ var WifiControl = class WifiControl {
                 this._update();
             });
         } catch (e) {
+            this._connecting = false;
             this.available = false;
+            this.error = true;
+            this._scheduleRetry();
         }
+    }
+
+    _scheduleRetry() {
+        if (this._destroyed || this._retryTimer || this._connectAttempts >= 3)
+            return;
+        this._retryTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            1000 * Math.max(1, this._connectAttempts), () => {
+                this._retryTimer = 0;
+                this._connectClient();
+                return false;
+            });
+    }
+
+    // Explicit re-read (panel open, tile click while unavailable).
+    // A manual refresh also re-arms the limited connection retries.
+    refresh() {
+        if (this._destroyed)
+            return;
+        if (this._client) {
+            this._update();
+            return;
+        }
+        this._connectAttempts = 0;
+        this._connectClient();
+    }
+
+    readEnabled() {
+        if (this._destroyed || !this._client)
+            return null;
+        try {
+            this.enabled = !!this._client.wireless_enabled;
+            this.hardwareEnabled = !!this._client.wireless_hardware_enabled;
+            this.available = true;
+            return this.enabled;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    _finishPending() {
+        this.pending = false;
+        this._pendingTarget = null;
+        if (this._verifyTimer) {
+            safe(() => GLib.source_remove(this._verifyTimer));
+            this._verifyTimer = 0;
+        }
+    }
+
+    _failSwitch() {
+        this._finishPending();
+        this.error = true;
+        logRadioError("Wi-Fi");
+        this._update();
     }
 
     _update() {
@@ -75,6 +178,10 @@ var WifiControl = class WifiControl {
         this.available = true;
         this.enabled = !!this._client.wireless_enabled;
         this.hardwareEnabled = !!this._client.wireless_hardware_enabled;
+        if (this.pending && this.enabled === this._pendingTarget) {
+            this._finishPending();
+            this.error = false;
+        }
         this.networkName = null;
         if (this.enabled) {
             const devices = safe(() => this._client.get_devices()) || [];
@@ -94,13 +201,60 @@ var WifiControl = class WifiControl {
     }
 
     setEnabled(enabled) {
-        if (this._destroyed || !this._client)
-            return;
-        safe(() => this._client.wireless_set_enabled(enabled));
+        if (this._destroyed || this.pending)
+            return false;
+        if (!this._client) {
+            this.error = true;
+            this.refresh();
+            this.onChange();
+            return false;
+        }
+        const fresh = this.readEnabled();
+        if (fresh === null) {
+            this.error = true;
+            logRadioError("Wi-Fi");
+            this.onChange();
+            return false;
+        }
+        if (fresh === enabled) {
+            this.error = false;
+            this._update();
+            return true;
+        }
+        this.pending = true;
+        this._pendingTarget = enabled;
+        this.error = false;
+        this.onChange();
+        try {
+            this._client.wireless_set_enabled(enabled);
+        } catch (e) {
+            this._failSwitch();
+            return false;
+        }
+        this._verifyTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            this._verifyTimer = 0;
+            if (this._destroyed || !this.pending)
+                return false;
+            if (this.readEnabled() === this._pendingTarget) {
+                this._finishPending();
+                this.error = false;
+                this._update();
+            } else {
+                this._failSwitch();
+            }
+            return false;
+        });
+        return true;
     }
 
     destroy() {
         this._destroyed = true;
+        if (this._verifyTimer)
+            safe(() => GLib.source_remove(this._verifyTimer));
+        if (this._retryTimer)
+            safe(() => GLib.source_remove(this._retryTimer));
+        this._verifyTimer = 0;
+        this._retryTimer = 0;
         safe(() => this._cancellable.cancel());
         if (this._client) {
             for (const id of this._signalIds)
@@ -138,53 +292,186 @@ var BluetoothControl = class BluetoothControl {
         this.available = false;
         this.enabled = false;
         this.connectedName = null;
+        this.pending = false;
+        this.error = false;
+        this._pendingTarget = null;
         this._adapter = null;
         this._adapterPath = null;
         this._adapterSignalIds = [];
+        this._objectManager = null;
         this._objectManagerSignalIds = [];
         this._deviceSignalIds = new Map(); // path -> [ids]
         this._destroyed = false;
         this._devices = new Map(); // path -> proxy
         this._cancellable = new Gio.Cancellable();
+        this._connectingObjectManager = false;
+        this._objectManagerAttempts = 0;
+        this._refreshing = false;
+        this._refreshQueued = false;
+        this._refreshAttempts = 0;
+        this._adapterAttempts = 0;
+        this._verifyTimer = 0;
+        this._retryTimer = 0;
+        this._connectObjectManager();
+    }
+
+    _connectObjectManager() {
+        if (this._destroyed || this._objectManager ||
+            this._connectingObjectManager)
+            return;
+        this._connectingObjectManager = true;
+        this._objectManagerAttempts++;
         try {
             const ObjectManagerProxy = Gio.DBusProxy.makeProxyWrapper(OBJECT_MANAGER_IFACE);
-            this._objectManager = new ObjectManagerProxy(
+            new ObjectManagerProxy(
                 Gio.DBus.system, "org.bluez", "/",
                 (proxy, error) => {
+                    this._connectingObjectManager = false;
                     if (this._destroyed)
                         return;
-                    if (error) { this.onChange(); return; }
-                    this._refreshObjects();
+                    if (error) {
+                        this._objectManager = null;
+                        this.available = false;
+                        this.error = true;
+                        this.onChange();
+                        this._scheduleRetry(() => this._connectObjectManager(),
+                            this._objectManagerAttempts);
+                        return;
+                    }
+                    this._objectManager = proxy;
+                    this._objectManagerAttempts = 0;
                     const added = safe(() => proxy.connectSignal(
                         "InterfacesAdded", () => this._refreshObjects()));
                     const removed = safe(() => proxy.connectSignal(
                         "InterfacesRemoved", () => this._refreshObjects()));
                     if (added) this._objectManagerSignalIds.push(added);
                     if (removed) this._objectManagerSignalIds.push(removed);
+                    this._refreshObjects();
                 }, this._cancellable);
         } catch (e) {
+            this._connectingObjectManager = false;
             this.available = false;
+            this.error = true;
+            this._scheduleRetry(() => this._connectObjectManager(),
+                this._objectManagerAttempts);
         }
     }
 
-    _refreshObjects() {
-        if (this._destroyed || !this._objectManager)
+    _scheduleRetry(fn, attempts) {
+        if (this._destroyed || this._retryTimer || attempts >= 3)
             return;
+        this._retryTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            1000 * Math.max(1, attempts), () => {
+                this._retryTimer = 0;
+                if (!this._destroyed)
+                    fn();
+                return false;
+            });
+    }
+
+    // Explicit re-read (panel open, tile click while unavailable):
+    // full ObjectManager refresh, and manual refresh re-arms the
+    // limited retries so a stuck tile always has a way back.
+    refresh() {
+        if (this._destroyed)
+            return;
+        this._refreshAttempts = 0;
+        this._adapterAttempts = 0;
+        if (this._objectManager) {
+            this._refreshObjects();
+            return;
+        }
+        this._objectManagerAttempts = 0;
+        this._connectObjectManager();
+    }
+
+    readEnabled() {
+        if (this._destroyed || !this._adapter)
+            return null;
+        try {
+            this.enabled = !!this._adapter.Powered;
+            this.available = true;
+            return this.enabled;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    _finishPending() {
+        this.pending = false;
+        this._pendingTarget = null;
+        if (this._verifyTimer) {
+            safe(() => GLib.source_remove(this._verifyTimer));
+            this._verifyTimer = 0;
+        }
+    }
+
+    _failSwitch() {
+        this._finishPending();
+        this.error = true;
+        logRadioError("Bluetooth");
+        this.onChange();
+        this._refreshObjects();
+    }
+
+    _refreshObjects() {
+        if (this._destroyed)
+            return;
+        if (!this._objectManager) {
+            this._connectObjectManager();
+            return;
+        }
+        if (this._refreshing) {
+            this._refreshQueued = true;
+            return;
+        }
+        this._refreshing = true;
         this._objectManager.GetManagedObjectsRemote((result, error) => {
-            if (this._destroyed || error || !result)
+            this._refreshing = false;
+            if (this._destroyed)
                 return;
+            if (error || !result) {
+                this._refreshAttempts++;
+                this.error = true;
+                if (!this._adapter)
+                    this.available = false;
+                this.onChange();
+                this._scheduleRetry(() => this._refreshObjects(),
+                    this._refreshAttempts);
+                return;
+            }
+            this._refreshAttempts = 0;
             const objects = result[0];
             let adapterPath = null;
+            let adapterPowered = null;
             const devicePaths = [];
             for (const path of Object.keys(objects)) {
                 const ifaces = objects[path];
-                if (ifaces["org.bluez.Adapter1"])
+                if (ifaces["org.bluez.Adapter1"]) {
                     adapterPath = path;
+                    adapterPowered = variantBool(
+                        ifaces["org.bluez.Adapter1"].Powered);
+                }
                 if (ifaces["org.bluez.Device1"])
                     devicePaths.push(path);
             }
-            if (adapterPath && adapterPath !== this._adapterPath)
+            if (adapterPath && (adapterPath !== this._adapterPath || !this._adapter))
                 this._connectAdapter(adapterPath);
+            else if (adapterPath && this._adapter) {
+                // Same adapter: the ObjectManager answer is a fresh
+                // read, so a stale proxy cache cannot keep the tile
+                // stuck on a wrong state.
+                this.available = true;
+                if (adapterPowered !== null)
+                    this.enabled = adapterPowered;
+                else
+                    this.readEnabled();
+                if (this.pending && this.enabled === this._pendingTarget) {
+                    this._finishPending();
+                    this.error = false;
+                }
+                this.onChange();
+            }
             if (!adapterPath) {
                 // Adapter vanished (USB dongle removed, bluetoothd
                 // restart): forget the path and disconnect the old
@@ -196,7 +483,10 @@ var BluetoothControl = class BluetoothControl {
                 this.available = false;
                 this.enabled = false;
                 this.connectedName = null;
-                this.onChange();
+                if (this.pending)
+                    this._failSwitch();
+                else
+                    this.onChange();
             }
             for (const path of devicePaths) {
                 if (!this._devices.has(path))
@@ -209,6 +499,10 @@ var BluetoothControl = class BluetoothControl {
                 }
             }
             this._updateConnectedName();
+            if (this._refreshQueued) {
+                this._refreshQueued = false;
+                this._refreshObjects();
+            }
         });
     }
 
@@ -233,23 +527,37 @@ var BluetoothControl = class BluetoothControl {
     _connectAdapter(path) {
         this._disconnectAdapter();
         this._adapterPath = path;
+        this._adapterAttempts++;
         const AdapterProxy = Gio.DBusProxy.makeProxyWrapper(BLUEZ_ADAPTER_IFACE);
         new AdapterProxy(Gio.DBus.system, "org.bluez", path, (proxy, error) => {
             if (this._destroyed || this._adapterPath !== path)
                 return; // stale proxy for a vanished/replaced adapter
             if (error) {
+                this._adapter = null;
                 this._adapterPath = null;
                 this.available = false;
+                this.error = true;
                 this.onChange();
+                this._scheduleRetry(() => this._refreshObjects(),
+                    this._adapterAttempts);
                 return;
             }
             this._adapter = proxy;
+            this._adapterAttempts = 0;
             this.available = true;
             this.enabled = !!proxy.Powered;
+            if (this.pending && this.enabled === this._pendingTarget) {
+                this._finishPending();
+                this.error = false;
+            }
             const id = safe(() => proxy.connect("g-properties-changed", () => {
                 if (this._destroyed || this._adapter !== proxy)
                     return;
                 this.enabled = !!proxy.Powered;
+                if (this.pending && this.enabled === this._pendingTarget) {
+                    this._finishPending();
+                    this.error = false;
+                }
                 this.onChange();
             }));
             if (id) this._adapterSignalIds.push(id);
@@ -260,8 +568,12 @@ var BluetoothControl = class BluetoothControl {
     _connectDevice(path) {
         const DeviceProxy = Gio.DBusProxy.makeProxyWrapper(BLUEZ_DEVICE_IFACE);
         new DeviceProxy(Gio.DBus.system, "org.bluez", path, (proxy, error) => {
-            if (this._destroyed || error)
+            if (this._destroyed)
                 return;
+            if (error) {
+                this._scheduleRetry(() => this._refreshObjects(), 1);
+                return;
+            }
             this._devices.set(path, proxy);
             const id = safe(() => proxy.connect("g-properties-changed",
                 () => this._updateConnectedName()));
@@ -287,12 +599,81 @@ var BluetoothControl = class BluetoothControl {
     }
 
     setEnabled(enabled) {
-        if (!this._destroyed && this._adapter)
-            safe(() => { this._adapter.Powered = enabled; });
+        if (this._destroyed || this.pending)
+            return false;
+        if (!this._adapter || !this._adapterPath) {
+            this.error = true;
+            this.refresh();
+            this.onChange();
+            return false;
+        }
+        const fresh = this.readEnabled();
+        if (fresh === null) {
+            this.error = true;
+            logRadioError("Bluetooth");
+            this.onChange();
+            this._refreshObjects();
+            return false;
+        }
+        if (fresh === enabled) {
+            this.error = false;
+            this.onChange();
+            return true;
+        }
+        this.pending = true;
+        this._pendingTarget = enabled;
+        this.error = false;
+        this.onChange();
+        const path = this._adapterPath;
+        try {
+            Gio.DBus.system.call("org.bluez", path,
+                "org.freedesktop.DBus.Properties", "Set",
+                new GLib.Variant("(ssv)", ["org.bluez.Adapter1", "Powered",
+                    new GLib.Variant("b", enabled)]),
+                null, Gio.DBusCallFlags.NONE, 3000, this._cancellable,
+                (connection, result) => {
+                    if (this._destroyed)
+                        return;
+                    try {
+                        Gio.DBus.system.call_finish(result);
+                    } catch (e) {
+                        if (this.pending)
+                            this._failSwitch();
+                        return;
+                    }
+                    // PropertiesChanged normally completes the
+                    // pending state; the verify timer below is the
+                    // read-back guarantee when it does not arrive.
+                    this._refreshObjects();
+                });
+        } catch (e) {
+            this._failSwitch();
+            return false;
+        }
+        this._verifyTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            this._verifyTimer = 0;
+            if (this._destroyed || !this.pending)
+                return false;
+            if (this.readEnabled() === this._pendingTarget) {
+                this._finishPending();
+                this.error = false;
+                this.onChange();
+            } else {
+                this._failSwitch();
+            }
+            return false;
+        });
+        return true;
     }
 
     destroy() {
         this._destroyed = true;
+        if (this._verifyTimer)
+            safe(() => GLib.source_remove(this._verifyTimer));
+        if (this._retryTimer)
+            safe(() => GLib.source_remove(this._retryTimer));
+        this._verifyTimer = 0;
+        this._retryTimer = 0;
         safe(() => this._cancellable.cancel());
         if (this._objectManager) {
             for (const id of this._objectManagerSignalIds)
@@ -490,7 +871,7 @@ var VolumeControl = class VolumeControl {
 // Primary path: org.cinnamon.SettingsDaemon.Power.Screen with
 // GetPercentage/SetPercentage and a Changed signal, same as the
 // stock power applet. On the test Wayland session that interface did
-// not answer, so
+// not answer (greyed "Brightness unavailable"), so
 // there is a fallback through logind, the other official path:
 // org.freedesktop.login1.Session.SetBrightness("backlight", name,
 // raw) on the session object (system bus), which needs no privileges

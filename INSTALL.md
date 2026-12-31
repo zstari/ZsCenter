@@ -1,4 +1,12 @@
-# Installing ZsCenter
+# Installing ZsCenter 0.3.3
+
+Version 0.3.3 merges identical notifications repeated within five
+minutes into one history entry with a count (critical
+notifications never merge), fixes stuck Wi-Fi/Bluetooth tiles by
+reading the live radio state before switching, verifying the
+result, showing errors on the tile and re-reading state when the
+panel opens, and makes Airplane Mode save an unavailable radio as
+unknown so restore never overwrites it.
 
 ZsCenter is a Cinnamon applet for Linux Mint 27 with Cinnamon 6.8.
 It replaces the stock Notifications applet; do not run both at

@@ -150,6 +150,7 @@ class ZsCenterApplet extends Applet.TextIconApplet {
         this._dndUntil = null;
         this._dndUntilKind = null;
         this._airplaneSaved = null;
+        this._airplaneTransitionUntil = 0;
         this._collapsedGroups = new Set();
         this._searchQuery = "";
         this._dndEditorOpen = false;
@@ -290,6 +291,14 @@ class ZsCenterApplet extends Applet.TextIconApplet {
             this.menu.connect("open-state-changed", (menu, open) => {
                 if (open) {
                     this._resizeList();
+                    // Fresh radio state on every open: a tile must
+                    // never show (or toggle from) a stale cache
+                    // after sleep/wake or an external change.
+                    if (this._wifi && typeof this._wifi.refresh === "function")
+                        this._wifi.refresh();
+                    if (this._bluetooth &&
+                        typeof this._bluetooth.refresh === "function")
+                        this._bluetooth.refresh();
                     if (this._brightness &&
                         typeof this._brightness.refresh === "function")
                         this._brightness.refresh();
@@ -896,7 +905,7 @@ class ZsCenterApplet extends Applet.TextIconApplet {
             this._afterEntriesChanged();
             return;
         }
-        const entry = Logic.makeEntry({
+        const fields = {
             appKey: key,
             appId: appId,
             appName: appName,
@@ -904,8 +913,15 @@ class ZsCenterApplet extends Applet.TextIconApplet {
             body: body,
             urgency: notification.urgency,
             suppressed: suppressed
-        }, Date.now());
-        this._entries.unshift(entry);
+        };
+        // Identical repeats inside five minutes (phone reconnect
+        // status) merge into the newest entry with a count;
+        // critical notifications never merge.
+        const merged = Logic.mergeDuplicateNotification(
+            this._entries, fields, Date.now());
+        const entry = merged || Logic.makeEntry(fields, Date.now());
+        if (!merged)
+            this._entries.unshift(entry);
         // A collapsed group opens for a new arrival so the entry
         // never hides.
         this._collapsedGroups.delete(key);
@@ -1275,7 +1291,7 @@ class ZsCenterApplet extends Applet.TextIconApplet {
     // height minus the panel height; on short screens it compacts
     // spacing and, as a last resort, hides the history rows and
     // slider card so tiles and the editor are never clipped
-    // so the first tile row is never clipped off screen.
+    // (0.3.1 live: editor open at 1080p clipped the first tile row).
     _resizeList() {
         if (!this._listScroll || this._destroyed)
             return;
@@ -1510,16 +1526,35 @@ class ZsCenterApplet extends Applet.TextIconApplet {
         if (!this._tiles || this._destroyed)
             return;
         const wifi = this._wifi || {};
+        const bt = this._bluetooth || {};
+        // Stale airplane state: a radio back on outside airplane
+        // restore clears the saved state, except during the short
+        // transition right after the airplane tile was pressed.
+        if (this._airplaneSaved &&
+            Date.now() >= this._airplaneTransitionUntil &&
+            !wifi.pending && !bt.pending) {
+            const cleared = Logic.clearStaleAirplaneSaved(
+                { wifi: wifi.available ? !!wifi.enabled : null,
+                  bluetooth: bt.available ? !!bt.enabled : null },
+                this._airplaneSaved);
+            if (!cleared) {
+                this._airplaneSaved = null;
+                this._scheduleSave();
+            }
+        }
         this._setTile("wifi", !!wifi.enabled,
+            wifi.pending ? _("Switching…") :
+            wifi.error ? _("Error") :
             !wifi.available ? _("Unavailable") :
             !wifi.hardwareEnabled ? _("Disabled by hardware") :
             wifi.enabled ? (wifi.networkName || _("On")) : _("Off"),
-            !!wifi.available);
-        const bt = this._bluetooth || {};
+            !!(wifi.available || wifi.error));
         this._setTile("bluetooth", !!bt.enabled,
+            bt.pending ? _("Switching…") :
+            bt.error ? _("Error") :
             !bt.available ? _("Unavailable") :
             bt.enabled ? (bt.connectedName || _("On")) : _("Off"),
-            !!bt.available);
+            !!(bt.available || bt.error));
         const dnd = Logic.dndState(this._dndConfig(), Date.now());
         const scheduleProblem = Logic.scheduleProblem(this._dndConfig().schedule);
         let dndSubtitle = _("Off");
@@ -1562,9 +1597,14 @@ class ZsCenterApplet extends Applet.TextIconApplet {
         this._setTile("nightlight", !!night.enabled, nightSubtitle,
             !!night.available);
         const airplane = Logic.isAirplaneOn(
-            { wifi: !!wifi.enabled, bluetooth: !!bt.enabled }, this._airplaneSaved);
-        this._setTile("airplane", airplane, airplane ? _("On") : _("Off"),
-            !!(wifi.available || bt.available));
+            { wifi: wifi.available ? !!wifi.enabled : null,
+              bluetooth: bt.available ? !!bt.enabled : null },
+            this._airplaneSaved);
+        this._setTile("airplane", airplane,
+            (wifi.pending || bt.pending) ? _("Switching…") :
+            (wifi.error || bt.error) ? _("Error") :
+            airplane ? _("On") : _("Off"),
+            !!(wifi.available || bt.available || wifi.error || bt.error));
         this._refreshSliders();
     }
 
@@ -1638,14 +1678,41 @@ class ZsCenterApplet extends Applet.TextIconApplet {
 
     // ---------- tile actions ----------
 
+    // Radio tiles toggle from a fresh live read, never from the
+    // cached tile state: negating a stale cache sent the wrong
+    // state repeatedly and the tile could not recover.
     _toggleWifi() {
-        if (this._wifi && this._wifi.available)
-            this._wifi.setEnabled(!this._wifi.enabled);
+        if (!this._wifi || this._wifi.pending)
+            return;
+        if (!this._wifi.available) {
+            this._wifi.refresh();
+            this._refreshTiles();
+            return;
+        }
+        const fresh = this._wifi.readEnabled();
+        if (fresh === null) {
+            this._wifi.refresh();
+            this._refreshTiles();
+            return;
+        }
+        this._wifi.setEnabled(!fresh);
     }
 
     _toggleBluetooth() {
-        if (this._bluetooth && this._bluetooth.available)
-            this._bluetooth.setEnabled(!this._bluetooth.enabled);
+        if (!this._bluetooth || this._bluetooth.pending)
+            return;
+        if (!this._bluetooth.available) {
+            this._bluetooth.refresh();
+            this._refreshTiles();
+            return;
+        }
+        const fresh = this._bluetooth.readEnabled();
+        if (fresh === null) {
+            this._bluetooth.refresh();
+            this._refreshTiles();
+            return;
+        }
+        this._bluetooth.setEnabled(!fresh);
     }
 
     _toggleNightLight() {
@@ -1654,18 +1721,32 @@ class ZsCenterApplet extends Applet.TextIconApplet {
     }
 
     _toggleAirplane() {
+        if ((this._wifi && this._wifi.pending) ||
+            (this._bluetooth && this._bluetooth.pending))
+            return;
+        // Unavailable radio = unknown state (null): saved as
+        // unknown on the way in, never overwritten on restore.
         const current = {
-            wifi: !!(this._wifi && this._wifi.enabled),
-            bluetooth: !!(this._bluetooth && this._bluetooth.enabled)
+            wifi: this._wifi && this._wifi.available
+                ? this._wifi.readEnabled() : null,
+            bluetooth: this._bluetooth && this._bluetooth.available
+                ? this._bluetooth.readEnabled() : null
         };
         const result = Logic.airplaneToggle(current, this._airplaneSaved);
         this._airplaneSaved = result.save;
-        if (this._wifi && this._wifi.available)
+        this._airplaneTransitionUntil = Date.now() + 3000;
+        if (this._wifi && this._wifi.available && result.set.wifi !== null)
             this._wifi.setEnabled(result.set.wifi);
-        if (this._bluetooth && this._bluetooth.available)
+        if (this._bluetooth && this._bluetooth.available &&
+            result.set.bluetooth !== null)
             this._bluetooth.setEnabled(result.set.bluetooth);
         this._scheduleSave();
         this._refreshTiles();
+        Mainloop.timeout_add(3200, () => {
+            if (!this._destroyed)
+                this._refreshTiles();
+            return false;
+        });
     }
 
     // ---------- per-app muting ----------

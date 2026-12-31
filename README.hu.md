@@ -15,6 +15,9 @@ készült.
 
 - Alkalmazásonként csoportosított értesítési előzmény kereséssel,
   egyenkénti, csoportos és teljes törléssel
+- Az öt percen belül ismétlődő azonos értesítések egy
+  előzménybejegyzésbe vonódnak össze darabszámmal; a kritikus
+  értesítések sosem vonódnak össze
 - Olvasatlan darabszám a panelikon mellett
 - Ne zavarjanak mód kapcsolóval, 1 órás és estig tartó
   időzítéssel, valamint a panelben szerkeszthető heti
@@ -27,7 +30,10 @@ készült.
 - Alkalmazásonkénti némítás: a **Csendes** banner nélkül az
   előzménybe teszi az értesítést, a **Ki** teljesen eldobja
 - Vezérlőcsempék Wi-Fi, Bluetooth, Ne zavarjanak, Éjjeli fény és
-  Repülőgép mód kapcsolásához, hangerő- és fényerőcsúszkával
+  Repülőgép mód kapcsolásához, hangerő- és fényerőcsúszkával. A
+  rádiócsempék kapcsolás előtt a valós állapotot olvassák, az
+  eredményt visszaellenőrzik, a hibát a csempén jelzik, és
+  panelnyitáskor újraolvasnak
 - Állítható billentyűparancsok
 - Magyar és angol felület
 

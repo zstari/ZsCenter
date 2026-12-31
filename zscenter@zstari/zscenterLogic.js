@@ -66,8 +66,47 @@ function makeEntry(fields, now) {
         urgency: typeof fields.urgency === "number" ? fields.urgency : 1,
         time: now || Date.now(),
         read: false,
-        suppressed: !!fields.suppressed
+        suppressed: !!fields.suppressed,
+        count: 1
     };
+}
+
+var DUPLICATE_MERGE_WINDOW_MS = 5 * 60 * 1000;
+
+// Repeated identical notifications (a phone reconnecting sends the
+// same status several times) merge into the newest history entry
+// when app, title, body and silenced state all match inside the
+// window. Only the newest entry can absorb a repeat, so the same
+// text after another notification stays a separate entry. Critical
+// notifications never merge. Returns the merged entry or null.
+function mergeDuplicateNotification(entries, fields, now) {
+    if (!Array.isArray(entries) || !entries.length || !fields)
+        return null;
+    const at = typeof now === "number" && isFinite(now) ? now : Date.now();
+    const newest = entries[0];
+    const urgency = typeof fields.urgency === "number" ? fields.urgency : 1;
+    if (!newest || urgency >= URGENCY_CRITICAL ||
+        (typeof newest.urgency === "number" && newest.urgency >= URGENCY_CRITICAL))
+        return null;
+    if (typeof newest.time !== "number" || at < newest.time ||
+        at - newest.time > DUPLICATE_MERGE_WINDOW_MS)
+        return null;
+    const candidate = makeEntry(fields, at);
+    if (candidate.appKey !== newest.appKey ||
+        candidate.title !== newest.title ||
+        candidate.body !== newest.body ||
+        candidate.suppressed !== !!newest.suppressed)
+        return null;
+    newest.count = Math.min(9999,
+        (typeof newest.count === "number" && newest.count >= 1
+            ? Math.floor(newest.count) : 1) + 1);
+    newest.time = at;
+    newest.read = false;
+    newest.urgency = Math.max(
+        typeof newest.urgency === "number" ? newest.urgency : 1, urgency);
+    if (!newest.appId && candidate.appId)
+        newest.appId = candidate.appId;
+    return newest;
 }
 
 // retentionDays: 0 means "session only" (nothing is kept across restarts,
@@ -314,25 +353,49 @@ function endOfToday(now) {
 
 // Airplane mode: turning on saves the current radio states and switches
 // both off; turning off restores exactly what was saved (never blindly
-// switches everything on). current/saved: {wifi: bool, bluetooth: bool}
+// switches everything on). A radio that is unavailable has unknown
+// state (null): it is saved as unknown and restore never overwrites
+// it. current/saved: {wifi: bool|null, bluetooth: bool|null}
+function radioState(value) {
+    return value === true ? true : value === false ? false : null;
+}
+
 function airplaneToggle(current, saved) {
-    const airplaneOn = !current.wifi && !current.bluetooth && !!saved;
-    if (!airplaneOn) {
+    const cur = current || {};
+    if (!isAirplaneOn(cur, saved)) {
         return {
             airplane: true,
             set: { wifi: false, bluetooth: false },
-            save: { wifi: !!current.wifi, bluetooth: !!current.bluetooth }
+            save: { wifi: radioState(cur.wifi),
+                bluetooth: radioState(cur.bluetooth) }
         };
     }
     return {
         airplane: false,
-        set: { wifi: !!saved.wifi, bluetooth: !!saved.bluetooth },
+        set: { wifi: radioState(saved.wifi),
+            bluetooth: radioState(saved.bluetooth) },
         save: null
     };
 }
 
 function isAirplaneOn(current, saved) {
-    return !current.wifi && !current.bluetooth && !!saved;
+    if (!saved || typeof saved !== "object")
+        return false;
+    const cur = current || {};
+    return cur.wifi !== true && cur.bluetooth !== true;
+}
+
+// A saved airplane state is stale once a radio is back on outside
+// airplane restore (manual tile, stock app, wake): keeping it would
+// make the tile claim airplane mode and restore old states later.
+function clearStaleAirplaneSaved(current, saved) {
+    if (!saved || typeof saved !== "object")
+        return null;
+    const cur = current || {};
+    if (cur.wifi === true || cur.bluetooth === true)
+        return null;
+    return { wifi: radioState(saved.wifi),
+        bluetooth: radioState(saved.bluetooth) };
 }
 
 // Decide whether a banner is suppressed (history still records it).
@@ -445,9 +508,12 @@ function entryCardMarkup(entry, metaText) {
     // Title is truncated on the card too (history keeps up to 200
     // chars): an untruncated title plus many body line breaks made
     // card height unbounded.
+    const count = typeof entry.count === "number" && entry.count > 1
+        ? Math.min(9999, Math.floor(entry.count)) : 1;
     const title = escapeMarkup((entry.read ? "" : "\u25cf ") +
         truncate(String(entry.title || "").replace(/\s*\n\s*/g, " "),
-            MAX_CARD_TITLE_LENGTH));
+            MAX_CARD_TITLE_LENGTH) +
+        (count > 1 ? " \u00d7" + count : ""));
     let markup = "<b>" + title + "</b>";
     if (entry.body) {
         const lines = String(entry.body).split("\n")
@@ -761,18 +827,23 @@ function clampBrightnessFraction(value) {
     return Math.max(MIN_BRIGHTNESS_FRACTION, Math.min(1, value));
 }
 
-// Panel height budget. Chrome constants are the measured non-list
-// part of the panel (tiles, DND row, critical row, slider card,
-// search, legend, root spacing and padding; the editor adds its
-// rows), rounded up. The menu actor padding and box border and a
-// safety margin are charged separately. The list height is fixed
-// for a given state, so the panel does not wander while searching,
-// and empty and full history take the same height because the
-// list scrolls inside its fixed box. On short screens the layout
-// compacts (tighter spacing/padding, modelled saving below), and
-// on very short screens with the editor open the search/legend/
-// list rows, then the slider card, give way so tiles and the
-// editor are never clipped.
+// Panel height budget, measured on the live 0.3.1 panel
+// (1920x1080 screenshot, editor open, empty history): tile rows
+// 3 x 63, DND row 28, critical row 30, editor 190, slider card 96,
+// search 34, legend 20, root spacing 9 x 10, root padding 24 =
+// 701px of non-list chrome; closed chrome is 501px. The old model
+// (470 + 175) underestimated chrome by 56px and assumed a 40px
+// panel, so at 1080p with a 50px panel the menu top and the first
+// tile row were clipped off screen. Constants below round the
+// measured chrome up; the menu actor padding and box border
+// (6 + 1 each side) and a safety margin are charged separately.
+// The list height is fixed for a given state, so the panel does
+// not wander while searching, and empty and full history take the
+// same height because the list scrolls inside its fixed box.
+// On short screens the layout compacts (tighter spacing/padding,
+// modelled saving below), and on very short screens with the
+// editor open the search/legend/list rows, then the slider card,
+// give way so tiles and editor are never clipped.
 var PANEL_CHROME_CLOSED = 505;
 var PANEL_CHROME_EDITOR = 205;
 var PANEL_MENU_CHROME = 14;
@@ -853,7 +924,9 @@ function sanitizeState(parsed, now) {
                     ? Math.max(0, Math.min(3, Math.round(raw.urgency))) : 1,
                 time: Math.min(raw.time, at),
                 read: raw.read === true,
-                suppressed: raw.suppressed === true
+                suppressed: raw.suppressed === true,
+                count: typeof raw.count === "number" && isFinite(raw.count)
+                    ? Math.max(1, Math.min(9999, Math.floor(raw.count))) : 1
             });
             if (entries.length >= MAX_ENTRIES)
                 break;
@@ -876,8 +949,8 @@ function sanitizeState(parsed, now) {
     let airplaneSaved = null;
     if (parsed.airplaneSaved && typeof parsed.airplaneSaved === "object" &&
         !Array.isArray(parsed.airplaneSaved))
-        airplaneSaved = { wifi: parsed.airplaneSaved.wifi === true,
-            bluetooth: parsed.airplaneSaved.bluetooth === true };
+        airplaneSaved = { wifi: radioState(parsed.airplaneSaved.wifi),
+            bluetooth: radioState(parsed.airplaneSaved.bluetooth) };
     return {
         entries: entries,
         quietApps: quietApps,
@@ -896,14 +969,15 @@ function sanitizeState(parsed, now) {
 var Logic = {
     MAX_TITLE_LENGTH, MAX_BODY_LENGTH, MAX_ENTRIES, URGENCY_CRITICAL,
     stripMarkup, truncate, sanitizeTitle, sanitizeBody,
-    appSettingsId, appKey, makeEntry, pruneEntries,
+    appSettingsId, appKey, makeEntry, mergeDuplicateNotification,
+    DUPLICATE_MERGE_WINDOW_MS, pruneEntries,
     normalizeForSearch, searchEntries, groupEntries, unreadCount,
     removeEntry, removeGroup, markAllRead,
     parseTimeHHMM, formatTimeHHMM, normalizeTimeInput, stepTimeHHMM,
     isValidScheduleRange, isOvernightRange, toggleDay, formatDays,
     parseDays, isoWeekday, isScheduleActive,
     dndState, msUntilDndChange, endOfToday,
-    airplaneToggle, isAirplaneOn, shouldSuppress,
+    airplaneToggle, isAirplaneOn, clearStaleAirplaneSaved, shouldSuppress,
     formatDecimalHour, nightLightInfo, sliderRowState,
     criticalBannerTimeoutMs, bannerTimeoutMs,
     escapeMarkup, entryCardMarkup, MAX_CARD_BODY_LENGTH,

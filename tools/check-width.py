@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Panel width/height budget check (0.3.2 source-proven St model).
+"""Panel width/height budget check (0.3.3 source-proven St model).
 
 St box model (Cinnamon 6.8.7, src/st/st-theme-node.c
 st_theme_node_adjust_preferred_width): CSS width/min-width/max-width
@@ -26,9 +26,14 @@ content box, root min == natural, and the menu background/margins
 add up. Text widths use conservative estimates in hu and en.
 
 Height: the panel layout model from zscenterLogic must fit real
-monitor heights in every state, charging measured chrome, menu
-actor padding/border and the panel height. A negative probe
-replays an earlier underestimated model and must come out OVER.
+monitor heights in every state. The 0.3.1 live failure: measured
+non-list chrome with the editor open is 701px (tile rows 3 x 63,
+DND 28, critical 30, editor 190, sliders 96, search 34, legend
+20, root spacing 90, root padding 24), but the model charged
+470 + 175 = 645 and assumed a 40px panel, so at 1080p with a
+50px panel the 380px list pushed the menu top and the first tile
+row off screen. The negative probe below replays those old
+values through the same total formula and must come out OVER.
 """
 import json
 import pathlib
@@ -276,6 +281,7 @@ for lang in ("hu", "en"):
               text_width(t[title], 11, bold=True), TILE_LABEL)
     subtitles = [
         t["Off"], t["On"], t["Unavailable"], t["Disabled by hardware"],
+        t["Switching…"], t["Error"],
         t["On"] + " · " + t["from sunset"],
         t["On"] + " · 22:00–07:00",
         "22:00–07:00",

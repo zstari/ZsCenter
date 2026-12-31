@@ -605,7 +605,7 @@ test("sanitizeState repairs or drops malformed persisted state", () => {
     assert.strictEqual(s.dndManual, false);
     assert.strictEqual(s.dndUntil, now + 3600000);
     assert.strictEqual(s.dndUntilKind, "hour");
-    assert.deepStrictEqual(s.airplaneSaved, { wifi: true, bluetooth: false });
+    assert.deepStrictEqual(s.airplaneSaved, { wifi: true, bluetooth: null });
     // Absurd or past dndUntil is discarded, kind with it.
     assert.strictEqual(L.sanitizeState(
         { dndUntil: now + 365 * DAY, dndUntilKind: "hour" }, now).dndUntil, null);
@@ -730,6 +730,92 @@ test("entry list helpers are null-safe (constructor callback safety)", () => {
     assert.deepStrictEqual(L.removeGroup(null, "k"), []);
     assert.deepStrictEqual(L.removeEntriesByIds(undefined, ["a"]), []);
     L.markAllRead(undefined); // must not throw
+});
+
+
+test("duplicate notifications merge inside five minutes with count", () => {
+    const fields = { appName: "Phone", title: "Connected", body: "40%",
+        urgency: 1, suppressed: true };
+    const entries = [L.makeEntry(fields, now)];
+    entries[0].read = true;
+    const merged = L.mergeDuplicateNotification(entries, fields, now + 60000);
+    assert.strictEqual(merged, entries[0]);
+    assert.strictEqual(entries.length, 1);
+    assert.strictEqual(entries[0].count, 2);
+    assert.strictEqual(entries[0].time, now + 60000);
+    assert.strictEqual(entries[0].read, false);
+    L.mergeDuplicateNotification(entries, fields, now + 120000);
+    assert.strictEqual(entries[0].count, 3);
+    // Group/panel unread counts entries, not occurrences.
+    assert.strictEqual(L.unreadCount(entries), 1);
+    assert.strictEqual(L.groupEntries(entries)[0].unread, 1);
+    assert.ok(L.entryCardMarkup(entries[0], "meta").includes("×3"));
+});
+
+test("duplicate merge window, newest-only and content rules", () => {
+    const fields = { appName: "Phone", title: "Connected", body: "40%",
+        urgency: 1, suppressed: true };
+    const old = [L.makeEntry(fields, now)];
+    assert.strictEqual(L.mergeDuplicateNotification(
+        old, fields, now + L.DUPLICATE_MERGE_WINDOW_MS + 1), null);
+    assert.strictEqual(old[0].count, 1);
+    // Different body, app or silenced state never merges.
+    const entries = [L.makeEntry(fields, now)];
+    assert.strictEqual(L.mergeDuplicateNotification(entries,
+        { ...fields, body: "41%" }, now + 1000), null);
+    assert.strictEqual(L.mergeDuplicateNotification(entries,
+        { ...fields, appName: "Other" }, now + 1000), null);
+    assert.strictEqual(L.mergeDuplicateNotification(entries,
+        { ...fields, suppressed: false }, now + 1000), null);
+    // Only the newest entry absorbs: an intervening notification
+    // makes the repeat a separate entry.
+    const mixed = [L.makeEntry({ appName: "Mail", title: "Hi" }, now + 2000),
+        L.makeEntry(fields, now)];
+    assert.strictEqual(L.mergeDuplicateNotification(
+        mixed, fields, now + 3000), null);
+    assert.strictEqual(mixed[1].count, 1);
+});
+
+test("critical notifications never merge", () => {
+    const critical = { appName: "Phone", title: "Alarm", body: "",
+        urgency: 3, suppressed: false };
+    const entries = [L.makeEntry(critical, now)];
+    assert.strictEqual(L.mergeDuplicateNotification(
+        entries, critical, now + 1000), null);
+    const normal = [L.makeEntry({ ...critical, urgency: 1 }, now)];
+    assert.strictEqual(L.mergeDuplicateNotification(
+        normal, critical, now + 1000), null);
+});
+
+test("count survives sanitize, old state without count loads", () => {
+    const s = L.sanitizeState({ entries: [
+        { id: "a", appName: "Phone", title: "Connected", time: now, count: 5 },
+        { id: "b", appName: "Phone", title: "Old", time: now - 1000 },
+        { id: "c", appName: "Phone", title: "Bad", time: now - 2000, count: "x" }
+    ] }, now);
+    assert.deepStrictEqual(s.entries.map(e => e.count), [5, 1, 1]);
+});
+
+test("airplane unknown radio is saved unknown and never restored", () => {
+    let r = L.airplaneToggle({ wifi: true, bluetooth: null }, null);
+    assert.deepStrictEqual(r.save, { wifi: true, bluetooth: null });
+    assert.strictEqual(L.isAirplaneOn({ wifi: false, bluetooth: null }, r.save), true);
+    r = L.airplaneToggle({ wifi: false, bluetooth: null }, r.save);
+    assert.deepStrictEqual(r.set, { wifi: true, bluetooth: null });
+    assert.strictEqual(r.save, null);
+});
+
+test("stale airplane saved state clears on external radio-on", () => {
+    const saved = { wifi: true, bluetooth: false };
+    assert.deepStrictEqual(L.clearStaleAirplaneSaved(
+        { wifi: false, bluetooth: false }, saved), saved);
+    assert.strictEqual(L.clearStaleAirplaneSaved(
+        { wifi: true, bluetooth: false }, saved), null);
+    assert.strictEqual(L.clearStaleAirplaneSaved(
+        { wifi: null, bluetooth: true }, saved), null);
+    assert.deepStrictEqual(L.clearStaleAirplaneSaved(
+        { wifi: null, bluetooth: false }, { wifi: "x", bluetooth: false }),
+        { wifi: null, bluetooth: false });
 });
 
 

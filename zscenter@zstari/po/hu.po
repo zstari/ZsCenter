@@ -251,3 +251,9 @@ msgstr "előzmény"
 
 msgid "ZsCenter could not start fully. Details are in the Cinnamon log."
 msgstr "A ZsCenter nem tudott teljesen elindulni. A részletek a Cinnamon naplójában vannak."
+
+msgid "Switching…"
+msgstr "Kapcsolás…"
+
+msgid "Error"
+msgstr "Hiba"

@@ -251,3 +251,9 @@ msgstr "history"
 
 msgid "ZsCenter could not start fully. Details are in the Cinnamon log."
 msgstr "ZsCenter could not start fully. Details are in the Cinnamon log."
+
+msgid "Switching…"
+msgstr "Switching…"
+
+msgid "Error"
+msgstr "Error"

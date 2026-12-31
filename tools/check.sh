@@ -205,3 +205,29 @@ if missing:
     print("language-persistence FAILED:", missing); sys.exit(1)
 print("language-persistence ok: stores reconciled, bind failure logged")
 PY
+
+python3 - <<'PY'
+# Radio-tile guard (0.3.3): tiles must toggle from a fresh live
+# read with a pending lock and read-back verification, never by
+# negating the cached tile state.
+import pathlib, sys
+applet = pathlib.Path("zscenter@zstari/applet.js").read_text()
+controls = pathlib.Path("zscenter@zstari/zscenterControls.js").read_text()
+bad = []
+for stale in ("setEnabled(!this._wifi.enabled)",
+              "setEnabled(!this._bluetooth.enabled)"):
+    if stale in applet:
+        bad.append(f"cached-state negation: {stale}")
+for required in ("this._wifi.readEnabled()", "this._bluetooth.readEnabled()",
+                 "this._wifi.refresh()", "this._bluetooth.refresh()",
+                 "mergeDuplicateNotification"):
+    if required not in applet:
+        bad.append(f"applet missing {required}")
+for required in ("readEnabled()", "this.pending = true",
+                 "_failSwitch()", "logRadioError", "_scheduleRetry"):
+    if required not in controls:
+        bad.append(f"controls missing {required}")
+if bad:
+    print("radio-tile FAILED:", bad); sys.exit(1)
+print("radio-tile ok: fresh read, pending lock, verify, error shown")
+PY

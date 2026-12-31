@@ -1,4 +1,13 @@
-# A ZsCenter telepítése
+# A ZsCenter 0.3.3 telepítése
+
+A 0.3.3 az öt percen belül ismétlődő azonos értesítéseket egy
+előzménybejegyzésbe vonja össze darabszámmal (a kritikus
+értesítések sosem vonódnak össze), javítja a beragadt
+Wi-Fi/Bluetooth csempéket a valós rádióállapot kapcsolás előtti
+olvasásával, visszaellenőrzéssel, csempén jelzett hibával és
+panelnyitáskori újraolvasással, a Repülőgép mód pedig az
+elérhetetlen rádiót ismeretlenként menti, hogy visszaállításkor
+ne írja felül.
 
 A ZsCenter Cinnamon-applet Linux Mint 27 és Cinnamon 6.8
 rendszerre. A gyári Értesítések applet helyére való; a kettő nem
